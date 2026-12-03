@@ -97,7 +97,6 @@ JAMCAM_URLS = (
 def get_session() -> cloudscraper.CloudScraper:
     session = cloudscraper.create_scraper(
         delay=10,
-        enable_stealth=True,
     )
     retries = Retry(
         total=5,
