@@ -95,7 +95,10 @@ JAMCAM_URLS = (
 
 
 def get_session() -> cloudscraper.CloudScraper:
-    session = cloudscraper.create_scraper()
+    session = cloudscraper.create_scraper(
+        delay=10,
+        enable_stealth=True,
+    )
     retries = Retry(
         total=5,
         backoff_factor=1,
@@ -104,6 +107,9 @@ def get_session() -> cloudscraper.CloudScraper:
     )
     session.mount("https://", HTTPAdapter(max_retries=retries))
     return session
+
+
+http_session = get_session()
 
 
 def round_time(dt=None, dateDelta=timedelta(minutes=1)):
@@ -131,8 +137,7 @@ def take_second(elem):
 # return the schedule, Mon-Fri, Sat and public holidays, Sun
 def schedule():
     try:
-        session = get_session()
-        response = session.get("https://www.gov.uk/bank-holidays.json", timeout=10)
+        response = http_session.get("https://www.gov.uk/bank-holidays.json", timeout=10)
         response.raise_for_status()
         ph_json = response.json()
     except cloudscraper.exceptions.CloudflareException or requests_exceptions.RequestException as e:
@@ -203,12 +208,9 @@ def convert_datetime_to_hm(dt):
 arrivals = []
 departures = []
 
-# use a single session for all ferry requests
-ferry_session = get_session()
-
 for ferry in FERRY_URLS:
     try:
-        response = ferry_session.get(ferry, timeout=10)
+        response = http_session.get(ferry, timeout=10)
         response.raise_for_status()
     except (cloudscraper.exceptions.CloudflareException, requests_exceptions.RequestException) as exc:
         logger.warning("Ferry page fetch failed for %s: %s", format_env_url(ferry), exc)
@@ -395,8 +397,7 @@ tt = TFL_TIMETABLE_URLS
 # for each timetable, north to south and south to north, load the JSON into an object we can use
 for timetable in tt:
     try:
-        session = get_session()
-        response = session.get(timetable["url"], timeout=20)
+        response = http_session.get(timetable["url"], timeout=20)
         response.raise_for_status()
         payload = response.json()
     except (cloudscraper.exceptions.CloudflareException, ValueError, requests_exceptions.RequestException) as exc:
@@ -474,8 +475,7 @@ jmcm = JAMCAM_URLS
 # for each cam, north and south, load the JSON into an object we can use
 for jamcam in jmcm:
     try:
-        session = get_session()
-        response = session.get(jamcam["url"], timeout=10)
+        response = http_session.get(jamcam["url"], timeout=10)
         response.raise_for_status()
         payload = response.json()
     except (cloudscraper.exceptions.CloudflareException, ValueError, requests_exceptions.RequestException) as exc:
