@@ -96,7 +96,12 @@ JAMCAM_URLS = (
 
 def get_session() -> cloudscraper.CloudScraper:
     session = cloudscraper.create_scraper()
-    retries = Retry(total=5, backoff_factor=1, status_forcelist=[502, 503, 504])
+    retries = Retry(
+        total=5,
+        backoff_factor=1,
+        status_forcelist=[429, 500, 502, 503, 504],
+        respect_retry_after_header=True,
+    )
     session.mount("https://", HTTPAdapter(max_retries=retries))
     return session
 
@@ -205,7 +210,7 @@ for ferry in FERRY_URLS:
     try:
         response = ferry_session.get(ferry, timeout=10)
         response.raise_for_status()
-    except cloudscraper.exceptions.CloudflareException or requests_exceptions.RequestException or requests_exceptions.HTTPError as exc:
+    except (cloudscraper.exceptions.CloudflareException, requests_exceptions.RequestException) as exc:
         logger.warning("Ferry page fetch failed for %s: %s", format_env_url(ferry), exc)
         continue
     logger.info("Fetched ferry page: %s", format_env_url(ferry))
