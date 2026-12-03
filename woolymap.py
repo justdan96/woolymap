@@ -108,6 +108,11 @@ def get_session() -> cloudscraper.CloudScraper:
     return session
 
 
+def is_forbidden_error(exc: Exception) -> bool:
+    response = getattr(exc, "response", None)
+    return response is not None and response.status_code == 403
+
+
 http_session = get_session()
 
 
@@ -139,7 +144,9 @@ def schedule():
         response = http_session.get("https://www.gov.uk/bank-holidays.json", timeout=10)
         response.raise_for_status()
         ph_json = response.json()
-    except cloudscraper.exceptions.CloudflareException or requests_exceptions.RequestException as e:
+    except (cloudscraper.exceptions.CloudflareException, requests_exceptions.RequestException) as e:
+        if is_forbidden_error(e):
+            raise
         logger.warning("Bank holiday lookup failed: %s", e)
 
     ph_json = json.loads(response.text)
@@ -212,6 +219,8 @@ for ferry in FERRY_URLS:
         response = http_session.get(ferry, timeout=10)
         response.raise_for_status()
     except (cloudscraper.exceptions.CloudflareException, requests_exceptions.RequestException) as exc:
+        if is_forbidden_error(exc):
+            raise
         logger.warning("Ferry page fetch failed for %s: %s", format_env_url(ferry), exc)
         continue
     logger.info("Fetched ferry page: %s", format_env_url(ferry))
@@ -400,6 +409,8 @@ for timetable in tt:
         response.raise_for_status()
         payload = response.json()
     except (cloudscraper.exceptions.CloudflareException, ValueError, requests_exceptions.RequestException) as exc:
+        if is_forbidden_error(exc):
+            raise
         logger.warning("TfL timetable fetch failed for %s: %s", format_env_url(timetable["url"]), exc)
         continue
 
@@ -478,6 +489,8 @@ for jamcam in jmcm:
         response.raise_for_status()
         payload = response.json()
     except (cloudscraper.exceptions.CloudflareException, ValueError, requests_exceptions.RequestException) as exc:
+        if is_forbidden_error(exc):
+            raise
         logger.warning("JamCam fetch failed for %s: %s", format_env_url(jamcam["url"]), exc)
         continue
     # just in case the jamcam API is not working...
